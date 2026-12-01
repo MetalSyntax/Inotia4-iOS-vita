@@ -44,6 +44,7 @@
 #endif
 
 int fb_w = 320, fb_h = 480;
+float fb_scale = 1;
 static GLuint scr_fbo, scr_tex, scr_depth;
 
 // ---------------------------------------------------------------- arrays (GL_FIXED -> float)

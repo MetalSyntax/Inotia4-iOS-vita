@@ -33,7 +33,7 @@ void *gpu_alloc_mapped_aligned_unsafe_for_cpu(size_t alignment, size_t size);
 static char shader_cache_root[128] = {};
 #endif
 
-#ifdef HAVE_SOFTFP_ABI
+#if defined(HAVE_SOFTFP_ABI) && !defined(SDK_SOFTFP_STUBS) // con SDK_SOFTFP_STUBS el stub del SDK ya convierte
 __attribute__((naked)) void sceGxmSetViewport_sfp(SceGxmContext *context, float xOffset, float xScale, float yOffset, float yScale, float zOffset, float zScale) {
 	asm volatile(
 		"vmov s0, r1\n"

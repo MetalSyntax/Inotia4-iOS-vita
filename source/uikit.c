@@ -203,7 +203,20 @@ static void v_bringToFront(id self, SEL _c, id sub) {
 }
 static void v_convertPoint(CGPoint *ret, id self, SEL _c, CGPoint p, id view) { *ret = p; }
 static void v_convertRect(CGRect *ret, id self, SEL _c, CGRect r, id view) { *ret = r; }
-static float v_scale(id self, SEL _c) { return 1.0f; }
+// contentScaleFactor de la vista GL (con CAEAGLLayer). Con PORT_RETINA_DRAWABLE el drawable de
+// renderbufferStorage:fromDrawable: mide frame * escala, como en iOS: Inotia 4 pone [UIScreen scale] = 2 y espera
+// 640x960; con 320x480 su espacio 960x640 (fuentes y gráficos @2x) se reducía 2:1 y el texto perdía los trazos finos.
+// Sin el define (otros ports) se ignora como antes. ponytail: una sola escala para todas las vistas GL.
+#ifndef PORT_RETINA_DRAWABLE
+#define PORT_RETINA_DRAWABLE 0
+#endif
+static float eagl_scale = 1;
+static int is_gl_view(id v) { return VX(v)->layer && objc_is_kind(VX(v)->layer, c_CAEAGLLayer); }
+static void v_setScale(id self, SEL _c, float s) {
+    if (PORT_RETINA_DRAWABLE && is_gl_view(self) && s >= 1 && s <= 4)
+        eagl_scale = s;
+}
+static float v_scale(id self, SEL _c) { return PORT_RETINA_DRAWABLE && is_gl_view(self) ? eagl_scale : 1.0f; }
 static void v_sizeThatFits(CGSize *ret, id self, SEL _c, CGSize s) { *ret = VX(self)->frame.s; }
 
 static const nmethod uiview_c[] = {NM("layerClass", v_layerClass), {0}};
@@ -222,7 +235,7 @@ static const nmethod uiview_i[] = {
     NM("layoutSubviews", v_noop), NM("setNeedsDisplay", v_noop), NM("setNeedsDisplayInRect:", v_noop),
     NM("setOpaque:", v_noop), NM("setBackgroundColor:", v_noop), NM("setClearsContextBeforeDrawing:", v_noop),
     NM("setAutoresizingMask:", v_noop), NM("setAutoresizesSubviews:", v_noop), NM("setClipsToBounds:", v_noop),
-    NM("setContentMode:", v_noop), NM("setContentScaleFactor:", v_noop), NM("contentScaleFactor", v_scale),
+    NM("setContentMode:", v_noop), NM("setContentScaleFactor:", v_setScale), NM("contentScaleFactor", v_scale),
     NM("bringSubviewToFront:", v_bringToFront), NM("sendSubviewToBack:", v_noop), NM("convertPoint:toView:", v_convertPoint),
     NM("convertPoint:fromView:", v_convertPoint), NM("convertRect:toView:", v_convertRect),
     NM("convertRect:fromView:", v_convertRect), NM("becomeFirstResponder", v_yes), NM("resignFirstResponder", v_yes),
@@ -366,10 +379,12 @@ static int ea_setCurrent(id cls, SEL _c, id ctx) {
 static id ea_current(id cls, SEL _c) { return cur_context; }
 static int ea_renderbufferStorage(id self, SEL _c, int target, id layer) {
     CGRect b = VX(layer)->frame;
-    int w = (int)b.s.w, h = (int)b.s.h;
+    float s = PORT_RETINA_DRAWABLE ? eagl_scale : 1; // contentScaleFactor de la vista (v_setScale)
+    int w = (int)(b.s.w * s + 0.5f), h = (int)(b.s.h * s + 0.5f);
     if (w <= 0 || h <= 0)
-        w = 320, h = 480;
-    l_info("renderbufferStorage:fromDrawable: %dx%d", w, h);
+        w = 320, h = 480, s = 1;
+    fb_scale = s;
+    l_info("renderbufferStorage:fromDrawable: %dx%d (escala %.1f)", w, h, s);
     gles_drawable_storage(w, h);
     return 1;
 }

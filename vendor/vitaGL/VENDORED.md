@@ -34,6 +34,13 @@ Detalle:
 - `source/vgl.c`: ver el diff completo abajo.
 - `build_vitagl.sh`: script propio de este port (NO es de upstream). Lo invoca
   CMakeLists.txt para hacer `make clean` solo cuando cambian los flags.
+- `Makefile`, `source/vgl.c`, `source/shared.h` (2026-12-01): flag
+  `SDK_SOFTFP_STUBS=1` (-DSDK_SOFTFP_STUBS) que desactiva el shim
+  `sceGxmSetViewport_sfp`. En el VitaSDK "vita_softfp" (vdpm `nightly-softfp`)
+  `libSceGxm_stub.a` ya envuelve `sceGxmSetViewport` (softfp -> hardfp, salta a
+  `__vita_softfp_target_sceGxmSetViewport`); con el shim encima los floats se
+  convertían dos veces -> viewport basura y pantalla negra (el juego corre, nada
+  se ve). CMakeLists.txt pone el flag si encuentra ese símbolo en el stub.
 
 ## Diff completo contra upstream
 

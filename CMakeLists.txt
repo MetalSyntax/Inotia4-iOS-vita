@@ -23,6 +23,17 @@ endif()
 ## vitaGL vendorizada: SOFTFP_ABI=1 es OBLIGATORIO (iOS y nuestro código pasan floats en r0-r3).
 set(VITAGL_VENDOR_DIR ${CMAKE_CURRENT_SOURCE_DIR}/vendor/vitaGL)
 set(VITAGL_MAKE_FLAGS_STR "SOFTFP_ABI=1 NO_DEBUG=1 HAVE_SHADER_CACHE=1 NO_SPLASHSCREEN=1 HAVE_GLSL_UBOS=1 SAMPLERS_SPEEDHACK=1 DRAW_SPEEDHACK=2")
+# VitaSDK "vita_softfp" (vdpm nightly-softfp): libSceGxm_stub ya envuelve sceGxmSetViewport (softfp -> hardfp, stub real
+# __vita_softfp_target_sceGxmSetViewport). El shim sceGxmSetViewport_sfp de vitaGL convertía otra vez -> viewport basura y
+# pantalla negra. Con esos stubs vitaGL llama directo. Al cambiar de SDK hay que recompilar libvitaGL.a (make clean).
+set(VITA_GXM_STUB "$ENV{VITASDK}/arm-vita-eabi/lib/libSceGxm_stub.a")
+if (EXISTS "${VITA_GXM_STUB}")
+  file(STRINGS "${VITA_GXM_STUB}" VITA_SOFTFP_STUBS REGEX "__vita_softfp_target_sceGxmSetViewport" LIMIT_COUNT 1)
+  if (VITA_SOFTFP_STUBS)
+    string(APPEND VITAGL_MAKE_FLAGS_STR " SDK_SOFTFP_STUBS=1")
+    message(STATUS "VitaSDK con stubs softfp: vitaGL sin shim sceGxmSetViewport_sfp")
+  endif()
+endif()
 separate_arguments(VITAGL_MAKE_FLAGS UNIX_COMMAND "${VITAGL_MAKE_FLAGS_STR}")
 include(ExternalProject)
 ExternalProject_Add(

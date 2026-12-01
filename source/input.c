@@ -404,17 +404,19 @@ void input_stick(float *x, float *y) {
     *y = stick_y;
 }
 
-// Normalizado [0,1] en lo que se ve -> coordenadas de la vista (ver uv_rot en gles.c).
+// Normalizado [0,1] en lo que se ve -> coordenadas de la vista en puntos (ver uv_rot en gles.c). fb_w/fb_h son
+// píxeles del drawable: con drawable retina (fb_scale 2) se dividen para que el juego reciba puntos, como en iOS.
 static void to_view(float nx, float ny, float *vx, float *vy) {
+    float w = fb_w / fb_scale, h = fb_h / fb_scale;
     switch (gles_rotation()) {
     case 1:
-        *vx = (1 - ny) * fb_w, *vy = nx * fb_h;
+        *vx = (1 - ny) * w, *vy = nx * h;
         break;
     case 2:
-        *vx = ny * fb_w, *vy = (1 - nx) * fb_h;
+        *vx = ny * w, *vy = (1 - nx) * h;
         break;
     default:
-        *vx = nx * fb_w, *vy = ny * fb_h;
+        *vx = nx * w, *vy = ny * h;
     }
 }
 
@@ -429,8 +431,8 @@ static int screen_to_view(int sx, int sy, float *vx, float *vy) {
 }
 
 static void logical_size(float *w, float *h) {
-    *w = gles_rotation() ? fb_h : fb_w;
-    *h = gles_rotation() ? fb_w : fb_h;
+    *w = (gles_rotation() ? fb_h : fb_w) / fb_scale; // en puntos (controls.txt usa 480x320)
+    *h = (gles_rotation() ? fb_w : fb_h) / fb_scale;
 }
 
 void input_poll(void) {

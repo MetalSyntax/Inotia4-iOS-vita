@@ -505,7 +505,9 @@ extern GLboolean prim_is_non_native; // Flag for when a primitive not supported 
 
 #define rebuild_frag_shader(x, y, z, w) patch_fragment_program(gxm_shader_patcher, x, w, msaa_mode, &blend_info.info, z, y) // Creates a new patched fragment program with proper blend settings
 
-#ifdef HAVE_SOFTFP_ABI
+// SDK_SOFTFP_STUBS: el sceGxmSetViewport del SDK (mundo vita_softfp) ya pasa los floats de r1-r3/pila a s0-s5 y salta a
+// __vita_softfp_target_sceGxmSetViewport. Con el shim encima se convertían dos veces: viewport basura, pantalla negra.
+#if defined(HAVE_SOFTFP_ABI) && !defined(SDK_SOFTFP_STUBS)
 extern __attribute__((naked)) void sceGxmSetViewport_sfp(SceGxmContext *context, float xOffset, float xScale, float yOffset, float yScale, float zOffset, float zScale);
 #define vglSetViewport sceGxmSetViewport_sfp
 #else

@@ -270,7 +270,9 @@ void patch_init(void) {
         {0x8e78a, 0x4351, 0xbf00}, {0x8e78c, 0x4342, 0x4602}, // Moved: muls r2,r0,r2 -> mov r2,r0
         {0x8e8e8, 0x4351, 0xbf00}, {0x8e8ea, 0x4350, 0xbf00}, // Moved (2º toque)
     };
-    for (unsigned i = 0; i < sizeof(no_scale) / sizeof(no_scale[0]); i++)
+    // Con drawable retina (PORT_RETINA_DRAWABLE, 640x960) la pantalla de SGL ya mide 960x640: ChangeOrientationPosition
+    // escala x1 y la multiplicación por _scaleFactor es la correcta (puntos -> píxeles, como en el iPhone 4): no se toca.
+    for (unsigned i = 0; !PORT_RETINA_DRAWABLE && i < sizeof(no_scale) / sizeof(no_scale[0]); i++)
         if ((macho_read_text(no_scale[i].vm) & 0xffff) == no_scale[i].orig)
             macho_patch_text(no_scale[i].vm, &no_scale[i].rep, 2);
         else
