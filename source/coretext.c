@@ -104,25 +104,44 @@ static void blit_glyph(void *ctx, const glyph_cached *g, float col, float row, i
                 cg_ctx_cover(ctx, x0 + x, mirror ? base + g->top - 1 - (int)y : base - g->top + (int)y, g->buf[y * g->w + x]);
 }
 
+// Escala del CTM (píxeles del contexto por unidad del usuario). Con UIScreen scale = 2 el juego dibuja el texto
+// en un contexto escalado x2; antes el glifo se rasterizaba al tamaño sin escalar y los trazos finos (h, b, d, i,
+// m...) se perdían al llegar a la textura. Ahora se rasteriza a px * escala.
+static float ctm_scale(void *ctx, float ux, float uy) {
+    float c0, r0, c1, r1;
+    if (!ctx || !cg_ctx_map(ctx, ux, uy, &c0, &r0) || !cg_ctx_map(ctx, ux + 1, uy, &c1, &r1))
+        return 1;
+    float s = hypotf(c1 - c0, r1 - r0);
+    if (!(s > 0.25f && s < 8))
+        s = 1;
+    static float last = -1;
+    if (s != last) {
+        l_info("coretext: escala CTM del texto %.3f", s);
+        last = s;
+    }
+    return s;
+}
+
 static float draw_glyph(void *ctx, int gid, float px, float ux, float uy, float stroke, int uikit) {
     float col, row, c2, r2;
-    glyph_cached *gc = stroke > 0 ? NULL : gcache_slot(gid, (int)lroundf(px * 64));
+    float s = ctm_scale(ctx, ux, uy), rpx = px * s; // rpx: tamaño real en píxeles del contexto
+    glyph_cached *gc = stroke > 0 ? NULL : gcache_slot(gid, (int)lroundf(rpx * 64));
     if (gc && gc->gid == gid) {
         if (ctx && cg_ctx_map(ctx, ux, uy, &col, &row))
             blit_glyph(ctx, gc, col, row, uikit && cg_ctx_map(ctx, ux, uy + 1, &c2, &r2) && r2 < row);
-        return gc->adv;
+        return gc->adv / s; // la caché guarda el avance en píxeles (clave rpx): pasar a unidades del usuario
     }
-    set_px(px);
+    set_px(rpx);
     if (FT_Load_Glyph(face, gid, FT_LOAD_NO_BITMAP))
         return 0;
-    float adv = face->glyph->advance.x / 64.0f;
+    float adv_px = face->glyph->advance.x / 64.0f, adv = adv_px / s; // adv: en unidades del usuario
     if (!ctx || !cg_ctx_map(ctx, ux, uy, &col, &row))
         return adv;
     FT_Glyph g;
     if (FT_Get_Glyph(face->glyph, &g))
         return adv;
     if (stroke > 0) {
-        FT_Stroker_Set(stroker, (FT_Fixed)(stroke * 32), FT_STROKER_LINECAP_ROUND, FT_STROKER_LINEJOIN_ROUND, 0);
+        FT_Stroker_Set(stroker, (FT_Fixed)(stroke * s * 32), FT_STROKER_LINECAP_ROUND, FT_STROKER_LINEJOIN_ROUND, 0);
         FT_Glyph_Stroke(&g, stroker, 1);
     }
     if (!FT_Glyph_To_Bitmap(&g, FT_RENDER_MODE_NORMAL, NULL, 1)) {
@@ -130,8 +149,8 @@ static float draw_glyph(void *ctx, int gid, float px, float ux, float uy, float 
         if (gc && (gc->buf = malloc(b->bitmap.width * b->bitmap.rows + 1))) {
             for (unsigned y = 0; y < b->bitmap.rows; y++)
                 memcpy(gc->buf + y * b->bitmap.width, b->bitmap.buffer + y * b->bitmap.pitch, b->bitmap.width);
-            gc->left = b->left, gc->top = b->top, gc->w = b->bitmap.width, gc->h = b->bitmap.rows, gc->adv = adv;
-            gc->px64 = (int)lroundf(px * 64), gc->gid = gid;
+            gc->left = b->left, gc->top = b->top, gc->w = b->bitmap.width, gc->h = b->bitmap.rows, gc->adv = adv_px;
+            gc->px64 = (int)lroundf(rpx * 64), gc->gid = gid;
         }
         int mirror = uikit && cg_ctx_map(ctx, ux, uy + 1, &c2, &r2) && r2 < row; // Y del usuario hacia arriba
         int x0 = (int)lroundf(col) + b->left, base = (int)lroundf(row);
@@ -219,8 +238,13 @@ static void layout(CGSize *ret, const char *text, float px, float maxw, float ma
             maxlw = w;
         if (ctx) {
             float x = r.o.x + (align == 1 ? (r.s.w - w) / 2 : align == 2 ? r.s.w - w : 0);
-            for (int k = start; k < end; k++)
-                x += cp[k] == ' ' ? adv[k] : draw_glyph(ctx, FT_Get_Char_Index(face, cp[k]), px, x, r.o.y + asc + lines * lh, 0, 1);
+            // avanza con lo medido (adv[k]) para que dibujo y sizeWithFont: coincidan aunque cambie la escala
+            for (int k = start; k < end; k++) {
+                if (cp[k] != ' ')
+                    draw_glyph(ctx, FT_Get_Char_Index(face, cp[k]), px, x, r.o.y + asc + lines * lh, 0, 1);
+                x += adv[k];
+            }
+            set_px(px); // draw_glyph puede haber cambiado el tamaño de FreeType
         }
         lines++;
         if (n == 0 || next >= n)

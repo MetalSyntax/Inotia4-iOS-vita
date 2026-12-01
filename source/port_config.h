@@ -13,6 +13,9 @@
 #define PORT_SCREEN_W 320
 #define PORT_SCREEN_H 480
 #define PORT_SCREEN_SCALE 2.0f
+// El juego pone contentScaleFactor = [UIScreen scale] y dibuja su espacio 960x640 (@2x): drawable 640x960 como el
+// iPhone 4 (uikit.c). Con 320x480 todo se reducía 2:1 y el texto del sistema perdía los trazos verticales finos.
+#define PORT_RETINA_DRAWABLE 1
 // ponytail: igual que Zenonia 5 (mismo publisher); confirmar el offset de st_size con annotate.py en un caller de _stat.
 #define PORT_STAT_INO64 1
 // HUD de juego oculto con L+R (gles.c, patch.c): cruceta abajo a la izquierda; ataque, habilidades y poción abajo a la

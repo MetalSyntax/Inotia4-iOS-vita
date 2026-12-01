@@ -20,6 +20,11 @@ ifeq ($(SOFTFP_ABI),1)
 CFLAGS += -mfloat-abi=softfp -DHAVE_SOFTFP_ABI
 endif
 
+# VitaSDK "vita_softfp" (vdpm nightly-softfp): sus stubs ya convierten los floats softfp -> hardfp (sceGxmSetViewport)
+ifeq ($(SDK_SOFTFP_STUBS),1)
+CFLAGS += -DSDK_SOFTFP_STUBS
+endif
+
 ifeq ($(NO_DEBUG),1)
 CFLAGS += -DSKIP_ERROR_HANDLING
 endif

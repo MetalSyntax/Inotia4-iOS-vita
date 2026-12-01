@@ -96,3 +96,24 @@
   controls.txt), táctil trasero por cuadrantes (REAR_TL/TR/BL/BR), "Restaurar botones por defecto" (copia
   controls.default.txt en la primera corrida), relación de aspecto (original 3:2 / pantalla completa) y filtro de
   escalado (suave / nítido), guardados como ASPECT/FILTER en controls.txt. Compila; **probar en consola**.
+- 2026-12-01 — Build en Linux/WSL con el VitaSDK de vdpm canal `nightly-softfp` (mundo `vita_softfp`, GCC 15.2; el
+  estable 2026.08 es hardfp y no enlaza con `-mfloat-abi=softfp`). IPA 1.0.3: MainWindow.nib es NIBArchive
+  (`tools/nibarchive_prep.py`, sin versionar todavía).
+  - **Pantalla negra** (el juego corre, presenta y toca, pero 33 px no negros en el FBO y 0 en pantalla): en ese
+    SDK `libSceGxm_stub` ya envuelve `sceGxmSetViewport` softfp -> hardfp (`__vita_softfp_target_*`) y el shim
+    `sceGxmSetViewport_sfp` de vitaGL convertía otra vez -> viewport basura. `SDK_SOFTFP_STUBS=1` quita el shim
+    (CMakeLists lo detecta en el stub; ver `vendor/vitaGL/VENDORED.md`). Al cambiar de SDK:
+    `make -C vendor/vitaGL clean` (CMake solo compila libvitaGL.a si falta).
+  - **Texto del sistema ilegible** (faltaban trazos verticales finos: VIT -> V T, m -> n) e imagen blanda: el juego
+    pone `contentScaleFactor = [UIScreen scale]` (2) en `-[OpenGL initGLes]` y dibuja su espacio 960x640 con fuentes
+    y gráficos @2x, pero `renderbufferStorage:fromDrawable:` daba 320x480: todo reducido 2:1. Los bitmaps de coretext
+    estaban bien (volcado de las texturas GL_ALPHA en consola, incluida la tabla ASCII de SGL). `PORT_RETINA_DRAWABLE`
+    (port_config.h, uikit.c; apagado por defecto en otros ports): drawable 640x960 como el iPhone 4. `fb_scale`
+    (gles.h) para que input.c pase toques y controls.txt a puntos. patch.c ya no quita la multiplicación por
+    `_scaleFactor` de los toques: con la pantalla de SGL en 960x640 `SGL_ChangeOrientationPosition` escala x1.
+  - coretext.c: `draw_glyph` rasteriza a px * escala del CTM (en Inotia 4 siempre 1: `escala CTM del texto 1.000`)
+    y el layout avanza con lo medido; la caché de glifos guarda el avance en píxeles.
+  - Log 009 (consola): drawable 640x960, `juego: Width 640, Height 960`, texto legible, toques OK, menú de opciones
+    abre/cierra, 16 FPS con ~35 ms de espera por frame.
+  - Comunes tocados (uikit.c, input.c, gles.[ch], coretext.c, CMakeLists.txt): subirlos a Zenonia 5 antes de correr
+    `sync_runtime.sh`, o los pisa.

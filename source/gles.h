@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 extern int fb_w, fb_h; // tamaño del drawable de iOS (renderbuffer de la CAEAGLLayer)
+extern float fb_scale; // píxeles del drawable por punto de la vista (contentScaleFactor; input.c pasa a puntos)
 void gles_init(void);
 void gles_set_size(int w, int h);
 void gles_drawable_storage(int w, int h); // renderbufferStorage:fromDrawable:
